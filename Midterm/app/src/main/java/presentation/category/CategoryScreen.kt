@@ -18,6 +18,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import designsystem.components.AppTopBar
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.fillMaxWidth
 
 
 
@@ -73,10 +75,12 @@ fun CategoryScreen(
                         Text(
                             text = category.name,
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .padding(16.dp)
                                 .clickable {
                                     onCategoryClick(category.name)
-                                }
+                                },
+                                textAlign = TextAlign.Center
                         )
 
                     }

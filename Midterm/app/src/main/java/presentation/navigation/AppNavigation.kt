@@ -1,11 +1,6 @@
 package presentation.navigation
 
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
 import domain.usecase.GetMealDetailsUseCase
 import domain.usecase.GetMealsByCategoryUseCase
 import presentation.category.CategoryScreen
@@ -16,127 +11,126 @@ import presentation.details.DetailsViewModelFactory
 import presentation.meals.MealsScreen
 import presentation.meals.MealsViewModel
 import presentation.meals.MealsViewModelFactory
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
+import kotlinx.serialization.Serializable
 
 
-sealed class Screen(
-    val route: String
-) {
+sealed interface Screen : NavKey {
 
-    object Categories : Screen("categories")
+    @kotlinx.serialization.Serializable
+    data object Categories : Screen
 
+    @Serializable
+    data class Meals(
+        val category: String
+    ) : Screen
 
-    object Meals : Screen("meals/{category}") {
-
-        fun createRoute(category: String): String {
-            return "meals/$category"
-        }
-    }
-
-
-    object Details : Screen("details/{id}") {
-
-        fun createRoute(id: String): String {
-            return "details/$id"
-        }
-    }
+    @Serializable
+    data class Details(
+        val id: String
+    ) : Screen
 }
+
 
 @Composable
 fun AppNavigation(
     categoryViewModel: CategoryViewModel,
     getMealsByCategoryUseCase: GetMealsByCategoryUseCase,
     getMealDetailsUseCase: GetMealDetailsUseCase
-
 ) {
 
-    val navController = rememberNavController()
+    val backStack = rememberNavBackStack(
+        Screen.Categories
+    )
 
+    NavDisplay(
+        backStack = backStack,
+        onBack = {
+            backStack.removeLastOrNull()
+        },
+        entryProvider = { key ->
 
-    NavHost(
-        navController = navController,
-        startDestination = Screen.Categories.route
-    ) {
+            when (key) {
 
+                Screen.Categories -> {
+                    NavEntry(key) {
 
-        composable(
-            route = Screen.Categories.route
-        ) {
+                        CategoryScreen(
+                            viewModel = categoryViewModel,
 
-            CategoryScreen(
-                viewModel = categoryViewModel,
-
-                onCategoryClick = { category ->
-
-                    navController.navigate(
-                        Screen.Meals.createRoute(category)
-                    )
-                }
-            )
-        }
-
-
-        composable(
-            route = Screen.Meals.route
-        ) { backStackEntry ->
-
-
-            val category =
-                backStackEntry.arguments
-                    ?.getString("category")
-                    ?: ""
-
-
-            val mealsViewModel: MealsViewModel =
-                viewModel(
-                    factory = MealsViewModelFactory(
-                        getMealsByCategoryUseCase,
-                        category
-                    )
-                )
-
-            MealsScreen(
-                viewModel = mealsViewModel,
-
-                onMealClick = { id ->
-
-                    navController.navigate(
-                        Screen.Details.createRoute(id)
-                    )
-                },
-
-                onBackClick = {
-                    navController.popBackStack()
-                }
-            )
-        }
-
-        composable(
-            route = Screen.Details.route
-        ){ backStackEntry ->
-
-
-            val id =
-                backStackEntry.arguments
-                    ?.getString("id")
-                    ?: ""
-
-
-            val detailsViewModel: DetailsViewModel =
-                viewModel(
-                    factory =
-                        DetailsViewModelFactory(
-                            getMealDetailsUseCase,
-                            id
+                            onCategoryClick = { category ->
+                                backStack.add(
+                                    Screen.Meals(category)
+                                )
+                            }
                         )
-                )
-
-
-            DetailsScreen(
-                viewModel = detailsViewModel,
-                onBackClick = {
-                    navController.popBackStack()
+                    }
                 }
-            )
+
+
+                is Screen.Meals -> {
+
+                    NavEntry(key) {
+
+                        val mealsViewModel: MealsViewModel =
+                            viewModel(
+                                factory = MealsViewModelFactory(
+                                    getMealsByCategoryUseCase,
+                                    key.category
+                                )
+                            )
+
+
+                        MealsScreen(
+                            viewModel = mealsViewModel,
+
+                            onMealClick = { id ->
+                                backStack.add(
+                                    Screen.Details(id)
+                                )
+                            },
+
+                            onBackClick = {
+                                backStack.removeLastOrNull()
+                            }
+                        )
+                    }
+                }
+
+
+                is Screen.Details -> {
+
+                    NavEntry(key) {
+
+                        val detailsViewModel: DetailsViewModel =
+                            viewModel(
+                                factory = DetailsViewModelFactory(
+                                    getMealDetailsUseCase,
+                                    key.id
+                                )
+                            )
+
+
+                        DetailsScreen(
+                            viewModel = detailsViewModel,
+
+                            onBackClick = {
+                                backStack.removeLastOrNull()
+                            }
+                        )
+                    }
+                }
+
+
+                else -> error("Unknown destination ---- $key")
+            }
         }
-    }
+    )
 }
